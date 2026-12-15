@@ -44,7 +44,7 @@ export default function App() {
   const lessons = useMemo(() => flattenLessons(courses), [courses])
   const courseOptions = courses.map((course) => ({ value: course.id, label: course.name }))
   const subjectOptions = courses.flatMap((course) => (course.subjects || []).map((subject) => ({ value: subject.id, course_id: course.id, label: `${course.name} · ${subject.name}` })))
-  const lessonOptions = lessons.map((lesson) => ({ value: lesson.id, course_id: lesson.course.id, label: `${lesson.course.name} · ${lesson.subject.name} · ${lesson.name}` }))
+  const lessonOptions = lessons.map((lesson) => ({ value: lesson.id, course_id: lesson.course.id, subject_id: lesson.subject.id, label: `${lesson.course.name} · ${lesson.subject.name} · ${lesson.name}` }))
 
   const reload = useCallback(async () => {
     setLoading(true)
@@ -198,7 +198,7 @@ export default function App() {
     const fields = [
       { name: 'course_id', label: 'Curso', type: 'select', options: courseOptions, required: true, placeholder: 'Selecione um curso', resetFields: ['subject_id', 'lesson_id'] },
       { name: 'subject_id', label: 'Disciplina (opcional)', type: 'select', options: (values) => subjectOptions.filter((subject) => String(subject.course_id) === String(values.course_id)), disabled: (values) => !values.course_id, placeholder: 'Todas as disciplinas', resetFields: ['lesson_id'] },
-      { name: 'lesson_id', label: 'Aula (opcional)', type: 'select', options: (values) => lessonOptions.filter((lesson) => String(lesson.course_id) === String(values.course_id) && (!values.subject_id || String(lesson.subject.id) === String(values.subject_id))), disabled: (values) => !values.course_id, placeholder: 'Todas as aulas' },
+      { name: 'lesson_id', label: 'Aula (opcional)', type: 'select', options: (values) => lessonOptions.filter((lesson) => String(lesson.course_id) === String(values.course_id) && (!values.subject_id || String(lesson.subject_id) === String(values.subject_id))), disabled: (values) => !values.course_id, placeholder: 'Todas as aulas' },
       { name: 'name', label: 'Nome (opcional)', placeholder: 'Ex: simulado, revisão...' },
       { name: 'correct', label: 'Acertos', type: 'number', min: 0, required: true },
       { name: 'incorrect', label: 'Erros', type: 'number', min: 0, required: true },
