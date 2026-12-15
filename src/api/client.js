@@ -1,10 +1,31 @@
 const API_URL = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/+$/, '')
+const AUTH_TOKEN_KEY = 'estuda-auth-token'
+
+export function getAuthToken() {
+  return window.localStorage.getItem(AUTH_TOKEN_KEY)
+}
+
+export function setAuthToken(token) {
+  window.localStorage.setItem(AUTH_TOKEN_KEY, token)
+}
+
+export function clearAuthToken() {
+  window.localStorage.removeItem(AUTH_TOKEN_KEY)
+}
 
 export async function request(path, options = {}) {
+  const token = getAuthToken()
+  const headers = { Accept: 'application/json', ...(options.body ? { 'Content-Type': 'application/json' } : {}), ...options.headers }
+  if (token && !headers.Authorization) headers.Authorization = `Bearer ${token}`
+
   const response = await fetch(`${API_URL}${path}`, {
     ...options,
-    headers: { Accept: 'application/json', ...(options.body ? { 'Content-Type': 'application/json' } : {}), ...options.headers },
+    headers,
   })
+  if (response.status === 401 && token) {
+    clearAuthToken()
+    window.dispatchEvent(new Event('estuda:unauthorized'))
+  }
   if (response.status === 204) return null
   const data = await response.json().catch(() => ({}))
   if (!response.ok) {

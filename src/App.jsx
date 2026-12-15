@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { list, request, save, remove } from './api/client.js'
+import { clearAuthToken, getAuthToken, list, request, save, remove } from './api/client.js'
 import Icon from './components/Icon.jsx'
+import AuthPage from './components/AuthPage.jsx'
 import Modal from './components/Modal.jsx'
 import DashboardPage from './pages/DashboardPage.jsx'
 import CoursesPage from './pages/CoursesPage.jsx'
@@ -29,6 +30,8 @@ function flattenLessons(courses) {
 
 export default function App() {
   const [page, setPage] = useState('dashboard')
+  const [user, setUser] = useState(null)
+  const [authChecking, setAuthChecking] = useState(() => Boolean(getAuthToken()))
   const [theme, setTheme] = useState(() => window.localStorage.getItem('estuda-theme') === 'dark' ? 'dark' : 'light')
   const [courses, setCourses] = useState([])
   const [dashboard, setDashboard] = useState(null)
@@ -37,7 +40,7 @@ export default function App() {
   const [date, setDate] = useState(today())
   const [filters, setFilters] = useState(emptyScheduleFilters)
   const [search, setSearch] = useState('')
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(() => Boolean(getAuthToken()))
   const [error, setError] = useState('')
   const [dialog, setDialog] = useState(null)
   const [toast, setToast] = useState('')
@@ -51,7 +54,7 @@ export default function App() {
     setError('')
     try {
       const [courseRows, dashboardData, scheduleRows, resultRows] = await Promise.all([
-        list('/courses'), request(`/dashboard?date=${date}`), list('/schedule'), list('/question-results'), request('/health'),
+        list('/courses'), request(`/dashboard?date=${date}`), list('/schedule'), list('/question-results'),
       ])
       const fullCourses = await Promise.all(courseRows.map(async (course) => {
         const subjects = await list(`/courses/${course.id}/subjects`)
@@ -70,11 +73,29 @@ export default function App() {
   }, [date])
 
   useEffect(() => {
-    let active = true
-    const load = async () => { if (active) await reload() }
-    void load()
-    return () => { active = false }
-  }, [reload])
+    const handleUnauthorized = () => {
+      setUser(null)
+      setCourses([])
+      setDashboard(null)
+      setSchedule([])
+      setResults([])
+    }
+    window.addEventListener('estuda:unauthorized', handleUnauthorized)
+    return () => window.removeEventListener('estuda:unauthorized', handleUnauthorized)
+  }, [])
+  useEffect(() => {
+    if (!getAuthToken()) return
+
+    request('/auth/me')
+      .then((response) => setUser(response.user))
+      .catch(() => clearAuthToken())
+      .finally(() => setAuthChecking(false))
+  }, [])
+  useEffect(() => {
+    if (!user) return undefined
+    const timeout = window.setTimeout(() => void reload(), 0)
+    return () => window.clearTimeout(timeout)
+  }, [reload, user])
   useEffect(() => {
     if (!toast) return undefined
     const timeout = window.setTimeout(() => setToast(''), 3000)
@@ -90,6 +111,19 @@ export default function App() {
     await reload()
     setDialog(null)
     setToast(message)
+  }
+  async function logout() {
+    try {
+      await request('/auth/logout', { method: 'POST' })
+    } catch {
+      // Clear the local session even if the server is unavailable.
+    }
+    clearAuthToken()
+    setUser(null)
+    setCourses([])
+    setDashboard(null)
+    setSchedule([])
+    setResults([])
   }
   async function deleteItem(path, label) {
     if (!window.confirm(`Excluir ${label}?`)) return
@@ -227,11 +261,14 @@ export default function App() {
     } })
   }
 
+  if (authChecking) return <div className="auth-loading">Verificando sua sessão…</div>
+  if (!user) return <AuthPage onAuthenticated={(authenticatedUser) => setUser(authenticatedUser)} />
+
   const current = navigation.find((item) => item.id === page)
   const filteredCourses = courses.filter((course) => `${course.name} ${course.description || ''}`.toLocaleLowerCase('pt-BR').includes(search.toLocaleLowerCase('pt-BR')))
   return <div className="app-shell">
     <aside className="sidebar"><a className="brand" href="#dashboard"><span className="brand-icon"><Icon name="book"/></span>estuda<span className="period">.</span></a><p className="nav-label">ESPAÇO DE ESTUDOS</p><nav>{navigation.map((item) => <button key={item.id} className={`nav-item ${page === item.id ? 'active' : ''}`} onClick={() => setPage(item.id)}><Icon name={item.icon}/>{item.label}</button>)}</nav><div className="sidebar-note"><strong>Um passo de cada vez.</strong><p>Constância hoje, resultado amanhã.</p></div></aside>
-    <main className="main"><header className="topbar"><span>Workspace / <strong>{current.label}</strong></span><div className="topbar-right"><span>{new Intl.DateTimeFormat('pt-BR', { dateStyle: 'full' }).format(new Date())}</span><button className="theme-toggle" type="button" onClick={() => setTheme((value) => value === 'light' ? 'dark' : 'light')} aria-label={theme === 'light' ? 'Ativar tema escuro' : 'Ativar tema claro'} aria-pressed={theme === 'dark'} title={theme === 'light' ? 'Ativar tema escuro' : 'Ativar tema claro'}><Icon name={theme === 'light' ? 'moon' : 'sun'} size={17}/></button></div></header><div className="content">
+    <main className="main"><header className="topbar"><span>Workspace / <strong>{current.label}</strong></span><div className="topbar-right"><span className="topbar-user">{user.name}</span><span>{new Intl.DateTimeFormat('pt-BR', { dateStyle: 'full' }).format(new Date())}</span><button className="button secondary logout-button" type="button" onClick={logout}>Sair</button><button className="theme-toggle" type="button" onClick={() => setTheme((value) => value === 'light' ? 'dark' : 'light')} aria-label={theme === 'light' ? 'Ativar tema escuro' : 'Ativar tema claro'} aria-pressed={theme === 'dark'} title={theme === 'light' ? 'Ativar tema escuro' : 'Ativar tema claro'}><Icon name={theme === 'light' ? 'moon' : 'sun'} size={17}/></button></div></header><div className="content">
       <div className="page-heading"><div><small>SUA JORNADA DE APRENDIZADO</small><h1>{current.label}<span className="period">.</span></h1></div>{page === 'courses' && <button className="button primary" onClick={() => openCourse()}><Icon name="plus"/> Novo curso</button>}{page === 'schedule' && <button className="button primary" onClick={() => openSchedule()}><Icon name="plus"/> Agendar aula</button>}{page === 'performance' && <button className="button primary" onClick={() => openResult()}><Icon name="plus"/> Registrar questões</button>}</div>
       {error && <div className="error-banner" role="alert">{error} <button onClick={reload}>Tentar novamente</button></div>}{loading && <p className="loading">Carregando seus dados…</p>}
       {!loading && page === 'dashboard' && <DashboardPage courses={courses} dashboard={dashboard} schedule={schedule} results={results} date={date} setDate={setDate} onOpenSchedule={() => setPage('schedule')} onComplete={confirmScheduleStatusChange} onEditSchedule={openSchedule} onDelete={deleteItem}/>}
