@@ -14,7 +14,7 @@ php artisan serve
 Em outro terminal, inicie o frontend:
 
 ```bash
-cd ~/projetos/organizador-estudos-frontend/organizador-estudo-frontend
+cd ~/projetos/organizador-estudo-frontend
 npm install
 npm run dev
 ```
@@ -27,13 +27,9 @@ VITE_API_PROXY_TARGET=http://127.0.0.1:8000
 
 ## Funcionalidades disponíveis
 
-- Listar e consultar cursos, com resumo de disciplinas e aulas.
-- Cadastrar, editar e excluir cursos.
-- Atualizar o curso por completo (`PUT`) ou alterar somente a meta diária (`PATCH`).
-- Listar e cadastrar disciplinas dentro de um curso.
-- Editar disciplinas por completo (`PUT`) ou atualizar somente o nome (`PATCH`).
-- Excluir disciplinas.
+- Visão geral com metas diárias, tempo de estudo e itens pendentes.
+- Criar, editar e excluir cursos, disciplinas e aulas.
+- Agendar aulas, filtrar o cronograma e marcar itens concluídos ou pendentes.
+- Calcular tempo estudado com base nas aulas concluídas no cronograma.
+- Registrar resultados de questões e consultar o aproveitamento.
 - Buscar cursos pelo nome ou descrição.
-- Alternar entre os temas claro e escuro.
-
-Calendário, aulas e desempenho aparecem como funcionalidades futuras.
