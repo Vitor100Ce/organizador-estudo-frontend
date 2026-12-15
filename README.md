@@ -16,7 +16,7 @@ Em outro terminal, inicie o frontend:
 ```bash
 cd ~/projetos/organizador-estudo-frontend
 npm install
-npm run dev
+npm run devv
 ```
 
 O Vite encaminha as chamadas `/api` para `http://127.0.0.1:8000`. Para trocar o endereço do backend, crie um `.env.local` com:
