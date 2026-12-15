@@ -8,5 +8,10 @@ export function ScheduleList({ items, onComplete, onEdit, onDelete }) {
   return items.length ? <div className="schedule-list">{items.map((item) => <article className="schedule-row" key={item.id}><button className={`check ${item.status}`} title="Alterar situação" onClick={() => onComplete(item)}><Icon name="check" size={15}/></button><div className="schedule-main"><strong>{item.lesson?.name || 'Aula'}</strong><span>{item.lesson?.subject?.course?.name} · {item.lesson?.subject?.name}</span><small>{dateLabel(item.scheduled_date)} {item.start_time ? `· ${String(item.start_time).slice(0, 5)}` : ''}{item.end_time ? `–${String(item.end_time).slice(0, 5)}` : ''}</small></div><span className={`status ${item.status}`}>{item.status === 'completed' ? 'Concluído' : 'Pendente'}</span><div className="row-actions"><button className="icon-button" onClick={() => onEdit(item)} aria-label="Editar"><Icon name="edit" size={16}/></button><button className="icon-button danger-text" onClick={() => onDelete(`/schedule/${item.id}`, 'este agendamento')} aria-label="Excluir"><Icon name="trash" size={16}/></button></div></article>)}</div> : <Empty text="Nenhum agendamento. Crie um para organizar seus estudos."/>
 }
 export function QuestionResultList({ items }) {
-  return items.length ? <div className="record-list">{items.map((item) => <article key={item.id}><div><strong>{item.lesson?.name || 'Aula removida'}</strong><span>{item.lesson?.subject?.course?.name} · {item.lesson?.subject?.name}</span></div><strong>{item.correct}/{item.total} questões</strong><small>{dateLabel(item.recorded_on)}</small></article>)}</div> : <Empty text="Ainda não há resultados de questões."/>
+  return items.length ? <div className="record-list">{items.map((item) => {
+    const context = [item.course?.name, item.subject?.name].filter(Boolean).join(' · ')
+    const title = item.lesson?.name || item.subject?.name || item.course?.name || 'Registro de questões'
+
+    return <article key={item.id}><div><strong>{title}</strong><span>{context}</span></div><strong>{item.correct}/{item.total} questões</strong><small>{dateLabel(item.recorded_on)}</small></article>
+  })}</div> : <Empty text="Ainda não há resultados de questões."/>
 }

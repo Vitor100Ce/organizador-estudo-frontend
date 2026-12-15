@@ -165,10 +165,28 @@ export default function App() {
     } })
   }
   function openResult() {
-    const fields = [{ name: 'lesson_id', label: 'Aula', type: 'select', options: lessonOptions, required: true }, { name: 'correct', label: 'Acertos', type: 'number', min: 0, required: true }, { name: 'incorrect', label: 'Erros', type: 'number', min: 0, required: true }, { name: 'total', label: 'Total de questões', type: 'number', min: 1, required: true }, { name: 'recorded_on', label: 'Data', type: 'date', required: true, default: today() }, { name: 'source', label: 'Fonte (opcional)' }]
+    const fields = [
+      { name: 'course_id', label: 'Curso', type: 'select', options: courseOptions, required: true, placeholder: 'Selecione um curso', resetFields: ['subject_id', 'lesson_id'] },
+      { name: 'subject_id', label: 'Disciplina (opcional)', type: 'select', options: (values) => subjectOptions.filter((subject) => String(subject.course_id) === String(values.course_id)), disabled: (values) => !values.course_id, placeholder: 'Todas as disciplinas', resetFields: ['lesson_id'] },
+      { name: 'lesson_id', label: 'Aula (opcional)', type: 'select', options: (values) => lessonOptions.filter((lesson) => String(lesson.course_id) === String(values.course_id) && (!values.subject_id || String(lesson.subject.id) === String(values.subject_id))), disabled: (values) => !values.course_id, placeholder: 'Todas as aulas' },
+      { name: 'correct', label: 'Acertos', type: 'number', min: 0, required: true },
+      { name: 'incorrect', label: 'Erros', type: 'number', min: 0, required: true },
+      { name: 'total', label: 'Total de questões', type: 'number', min: 1, required: true },
+      { name: 'recorded_on', label: 'Data', type: 'date', required: true, default: today() },
+      { name: 'source', label: 'Fonte (opcional)' },
+    ]
     setDialog({ title: 'Registrar questões', fields, onSubmit: (values) => {
       if (Number(values.total) !== Number(values.correct) + Number(values.incorrect)) throw new Error('O total precisa ser igual à soma dos acertos e erros.')
-      return update(() => save('/question-results', { ...values, lesson_id: Number(values.lesson_id), correct: Number(values.correct), incorrect: Number(values.incorrect), total: Number(values.total) }), 'Resultado registrado.')
+      const payload = {
+        ...values,
+        course_id: Number(values.course_id),
+        subject_id: values.subject_id ? Number(values.subject_id) : null,
+        lesson_id: values.lesson_id ? Number(values.lesson_id) : null,
+        correct: Number(values.correct),
+        incorrect: Number(values.incorrect),
+        total: Number(values.total),
+      }
+      return update(() => save('/question-results', payload), 'Resultado registrado.')
     } })
   }
 
