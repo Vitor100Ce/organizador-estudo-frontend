@@ -13,6 +13,7 @@ export default function Modal({ title, description, onClose, onSubmit, fields, i
     setValues((current) => {
       const updated = { ...current, [field.name]: value }
       field.resetFields?.forEach((name) => { updated[name] = '' })
+      if (value !== '') field.clearFields?.forEach((name) => { updated[name] = '' })
       return updated
     })
   }
@@ -21,6 +22,6 @@ export default function Modal({ title, description, onClose, onSubmit, fields, i
     const disabled = typeof field.disabled === 'function' ? field.disabled(values) : Boolean(field.disabled)
     const options = typeof field.options === 'function' ? field.options(values) : field.options || []
     const placeholder = typeof field.placeholder === 'function' ? field.placeholder(values) : field.placeholder || 'Selecione'
-    return <label className="field" key={field.name}><span>{field.label}</span>{field.type === 'select' ? <select required={field.required} disabled={disabled} value={values[field.name]} onChange={(event) => updateField(field, event.target.value)}><option value="">{placeholder}</option>{options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select> : field.type === 'textarea' ? <textarea rows="3" required={field.required} disabled={disabled} value={values[field.name]} onChange={(event) => updateField(field, event.target.value)}/> : <input type={field.type || 'text'} min={field.min} max={field.max} required={field.required} disabled={disabled} value={values[field.name]} onChange={(event) => updateField(field, event.target.value)}/>}</label>
+    return <label className="field" key={field.name}><span>{field.label}</span>{field.type === 'select' ? <select required={field.required} disabled={disabled} value={values[field.name]} onChange={(event) => updateField(field, event.target.value)}><option value="">{placeholder}</option>{options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select> : field.type === 'textarea' ? <textarea rows="3" required={field.required} disabled={disabled} value={values[field.name]} onChange={(event) => updateField(field, event.target.value)}/> : <input type={field.type || 'text'} placeholder={field.placeholder} min={field.min} max={field.max} required={field.required} disabled={disabled} value={values[field.name]} onChange={(event) => updateField(field, event.target.value)}/>}</label>
   })}{error && <p className="error-text" role="alert">{error}</p>}<footer><button className="button secondary" type="button" onClick={onClose}>Cancelar</button><button className="button primary" disabled={saving}>{saving ? 'Salvando…' : submitLabel}</button></footer></form></section></div>
 }

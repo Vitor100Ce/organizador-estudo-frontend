@@ -3,6 +3,12 @@ import Icon from '../components/Icon.jsx'
 
 const weekDays = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom']
 const dateKey = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+const scheduleTimeLabel = (item) => {
+  const start = item.start_time ? String(item.start_time).slice(0, 5) : ''
+  if (item.duration_minutes) return [start, `${item.duration_minutes} min`].filter(Boolean).join(' · ')
+  if (start && item.end_time) return `${start}–${String(item.end_time).slice(0, 5)}`
+  return start || 'Sem horário'
+}
 
 export default function SchedulePage({ schedule, filters, setFilters, courses, subjects, onAdd, onMove, onRequestStatusChange, onEdit, onDelete }) {
   const [visibleMonth, setVisibleMonth] = useState(() => {
@@ -97,7 +103,7 @@ export default function SchedulePage({ schedule, filters, setFilters, courses, s
           return <div className={`calendar-day ${outsideMonth ? 'outside-month' : ''} ${key === today ? 'is-today' : ''} ${dropTarget === key ? 'drag-target' : ''}`} role="gridcell" key={key} onDragOver={(event) => handleDragOver(event, key)} onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setDropTarget('') }} onDrop={(event) => handleDrop(event, key)}>
             <div className="calendar-day-header"><span className="calendar-day-number">{day.getDate()}</span>{dayItems.length > 0 && <span className="day-count">{dayItems.length}</span>}</div>
             <div className="calendar-events">{dayItems.map((item) => <article className={`calendar-event ${item.status} ${draggedId === String(item.id) ? 'is-dragging' : ''}`} key={item.id} draggable onDragStart={(event) => handleDragStart(event, item)} onDragEnd={() => { setDraggedId(null); setDropTarget('') }}>
-              <div className="calendar-event-top"><button className="event-details" type="button" onClick={() => onEdit(item)} title="Editar aula agendada"><span className="event-time">{item.start_time ? String(item.start_time).slice(0, 5) : 'Sem horário'}</span><strong>{item.lesson?.name || 'Aula'}</strong><span className="event-course">{item.lesson?.subject?.course?.name} · {item.lesson?.subject?.name}</span></button><button className="event-delete" type="button" onClick={() => onDelete(`/schedule/${item.id}`, 'este agendamento')} aria-label="Excluir agendamento" title="Excluir agendamento"><Icon name="trash" size={13}/></button></div>
+              <div className="calendar-event-top"><button className="event-details" type="button" onClick={() => onEdit(item)} title="Editar aula agendada"><span className="event-time">{scheduleTimeLabel(item)}</span><strong>{item.lesson?.name || 'Aula'}</strong><span className="event-course">{item.lesson?.subject?.course?.name} · {item.lesson?.subject?.name}</span></button><button className="event-delete" type="button" onClick={() => onDelete(`/schedule/${item.id}`, 'este agendamento')} aria-label="Excluir agendamento" title="Excluir agendamento"><Icon name="trash" size={13}/></button></div>
               <button className={`event-status-badge ${item.status}`} type="button" onClick={() => onRequestStatusChange(item)} aria-label={`Status: ${item.status === 'completed' ? 'Concluída' : 'Pendente'}. Clique para alterar.`} title="Clique para alterar o status"><Icon name={item.status === 'completed' ? 'check' : 'clock'} size={12}/><span>{item.status === 'completed' ? 'Concluída' : 'Pendente'}</span></button>
             </article>)}</div>
             <button className="calendar-add" type="button" onClick={() => onAdd(key)} aria-label={`Adicionar aula em ${key}`}><Icon name="plus" size={14}/><span>Adicionar aula</span></button>

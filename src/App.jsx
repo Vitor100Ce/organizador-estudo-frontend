@@ -6,13 +6,15 @@ import DashboardPage from './pages/DashboardPage.jsx'
 import CoursesPage from './pages/CoursesPage.jsx'
 import SchedulePage from './pages/SchedulePage.jsx'
 import PerformancePage from './pages/PerformancePage.jsx'
+import ChartsPage from './pages/ChartsPage.jsx'
 import './App.css'
 
 const navigation = [
   { id: 'dashboard', label: 'Visão geral', icon: 'grid' },
   { id: 'courses', label: 'Cursos e aulas', icon: 'book' },
   { id: 'schedule', label: 'Cronograma', icon: 'calendar' },
-  { id: 'performance', label: 'Desempenho', icon: 'chart' },
+  { id: 'performance', label: 'Desempenho', icon: 'check' },
+  { id: 'charts', label: 'Gráficos', icon: 'chart' },
 ]
 const today = () => {
   const date = new Date()
@@ -93,22 +95,44 @@ export default function App() {
     if (!window.confirm(`Excluir ${label}?`)) return
     try { await update(() => remove(path), 'Item excluído.') } catch (deleteError) { setToast(deleteError.message) }
   }
-  async function changeScheduleStatus(item) {
-    const status = item.status === 'completed' ? 'pending' : 'completed'
-    try { await update(() => save(`/schedule/${item.id}`, { status }, 'PATCH'), status === 'completed' ? 'Aula concluída.' : 'Item reaberto.') } catch (saveError) { setToast(saveError.message) }
-  }
   function confirmScheduleStatusChange(item) {
     const isCompleted = item.status === 'completed'
-    const nextStatus = isCompleted ? 'pending' : 'completed'
     const lessonName = item.lesson?.name || 'esta aula'
+
+    if (isCompleted) {
+      setDialog({
+        title: 'Marcar aula como pendente?',
+        description: `Confirma que deseja reabrir “${lessonName}”?`,
+        fields: [],
+        submitLabel: 'Marcar pendente',
+        onSubmit: () => update(() => save(`/schedule/${item.id}`, { status: 'pending' }, 'PATCH'), 'Aula marcada como pendente.'),
+      })
+      return
+    }
+
+    const fields = [
+      { name: 'start_time', label: 'Início (opcional)', type: 'time', resetFields: ['end_time'] },
+      { name: 'end_time', label: 'Fim (opcional)', type: 'time', disabled: (values) => !values.start_time || Boolean(values.duration_minutes), clearFields: ['duration_minutes'] },
+      { name: 'duration_minutes', label: 'Duração (minutos, opcional)', type: 'number', min: 1, disabled: (values) => Boolean(values.end_time), clearFields: ['end_time'] },
+    ]
+    const initial = {
+      start_time: item.start_time?.slice(0, 5) || '',
+      end_time: item.end_time?.slice(0, 5) || '',
+      duration_minutes: item.duration_minutes ?? '',
+    }
+
     setDialog({
-      title: isCompleted ? 'Marcar aula como pendente?' : 'Finalizar aula?',
-      description: isCompleted
-        ? `Confirma que deseja reabrir “${lessonName}”?`
-        : `Confirma que concluiu “${lessonName}”?`,
-      fields: [],
-      submitLabel: isCompleted ? 'Marcar pendente' : 'Finalizar aula',
-      onSubmit: () => update(() => save(`/schedule/${item.id}`, { status: nextStatus }, 'PATCH'), isCompleted ? 'Aula marcada como pendente.' : 'Aula finalizada.'),
+      title: 'Concluir aula?',
+      description: `Deseja registrar o início e o fim ou informar uma duração para ${lessonName}? O preenchimento é opcional.`,
+      fields,
+      initial,
+      submitLabel: 'Concluir aula',
+      onSubmit: (values) => update(() => save(`/schedule/${item.id}`, {
+        status: 'completed',
+        start_time: values.start_time || null,
+        end_time: values.end_time || null,
+        duration_minutes: values.duration_minutes ? Number(values.duration_minutes) : null,
+      }, 'PATCH'), 'Aula finalizada.'),
     })
   }
   async function moveSchedule(item, scheduledDate) {
@@ -153,30 +177,44 @@ export default function App() {
       { name: 'course_id', label: 'Curso', type: 'select', options: courseOptions, required: true, placeholder: 'Selecione primeiro o curso', resetFields: ['lesson_id'] },
       { name: 'lesson_id', label: 'Aula', type: 'select', options: (values) => lessonOptions.filter((lesson) => String(lesson.course_id) === String(values.course_id)), required: true, disabled: requiresCourse, placeholder: (values) => lessonOptions.some((lesson) => String(lesson.course_id) === String(values.course_id)) ? 'Selecione uma aula' : 'Este curso ainda não tem aulas' },
       { name: 'scheduled_date', label: 'Data', type: 'date', required: true, disabled: requiresCourse },
-      { name: 'start_time', label: 'Início', type: 'time', disabled: requiresCourse },
-      { name: 'end_time', label: 'Fim', type: 'time', disabled: requiresCourse },
+      { name: 'start_time', label: 'Início', type: 'time', disabled: requiresCourse, resetFields: ['end_time'] },
+      { name: 'end_time', label: 'Fim', type: 'time', disabled: (values) => requiresCourse(values) || !values.start_time || Boolean(values.duration_minutes), clearFields: ['duration_minutes'] },
+      { name: 'duration_minutes', label: 'Duração (minutos)', type: 'number', min: 1, disabled: (values) => requiresCourse(values) || Boolean(values.end_time), clearFields: ['end_time'] },
       { name: 'notes', label: 'Observações', type: 'textarea', disabled: requiresCourse },
     ]
-    const initial = item ? { ...item, course_id: item.lesson?.subject?.course_id, scheduled_date: String(item.scheduled_date).slice(0, 10), start_time: item.start_time?.slice(0, 5) || '', end_time: item.end_time?.slice(0, 5) || '' } : { scheduled_date: scheduledDate }
+    const initial = item ? { ...item, course_id: item.lesson?.subject?.course_id, scheduled_date: String(item.scheduled_date).slice(0, 10), start_time: item.start_time?.slice(0, 5) || '', end_time: item.end_time?.slice(0, 5) || '', duration_minutes: item.duration_minutes ?? '' } : { scheduled_date: scheduledDate }
     setDialog({ title: item ? 'Editar agendamento' : 'Agendar aula', fields, initial, onSubmit: (values) => {
-      const payload = { ...values, lesson_id: Number(values.lesson_id) }
+      const payload = { ...values, lesson_id: Number(values.lesson_id), duration_minutes: values.duration_minutes ? Number(values.duration_minutes) : null, end_time: values.end_time || null }
       delete payload.course_id
       return update(() => save(item ? `/schedule/${item.id}` : '/schedule', payload, item ? 'PATCH' : 'POST'), 'Cronograma atualizado.')
     } })
   }
-  function openResult() {
+  function openResult(result = null) {
+    if (result && !/^\d+$/.test(String(result.id ?? ''))) {
+      setToast('Não foi possível identificar este resultado. Atualize a página e tente novamente.')
+      return
+    }
+
     const fields = [
       { name: 'course_id', label: 'Curso', type: 'select', options: courseOptions, required: true, placeholder: 'Selecione um curso', resetFields: ['subject_id', 'lesson_id'] },
       { name: 'subject_id', label: 'Disciplina (opcional)', type: 'select', options: (values) => subjectOptions.filter((subject) => String(subject.course_id) === String(values.course_id)), disabled: (values) => !values.course_id, placeholder: 'Todas as disciplinas', resetFields: ['lesson_id'] },
       { name: 'lesson_id', label: 'Aula (opcional)', type: 'select', options: (values) => lessonOptions.filter((lesson) => String(lesson.course_id) === String(values.course_id) && (!values.subject_id || String(lesson.subject.id) === String(values.subject_id))), disabled: (values) => !values.course_id, placeholder: 'Todas as aulas' },
+      { name: 'name', label: 'Nome (opcional)', placeholder: 'Ex: simulado, revisão...' },
       { name: 'correct', label: 'Acertos', type: 'number', min: 0, required: true },
       { name: 'incorrect', label: 'Erros', type: 'number', min: 0, required: true },
-      { name: 'total', label: 'Total de questões', type: 'number', min: 1, required: true },
       { name: 'recorded_on', label: 'Data', type: 'date', required: true, default: today() },
-      { name: 'source', label: 'Fonte (opcional)' },
     ]
-    setDialog({ title: 'Registrar questões', fields, onSubmit: (values) => {
-      if (Number(values.total) !== Number(values.correct) + Number(values.incorrect)) throw new Error('O total precisa ser igual à soma dos acertos e erros.')
+    const initial = result ? {
+      course_id: String(result.course_id ?? ''),
+      subject_id: result.subject_id == null ? '' : String(result.subject_id),
+      lesson_id: result.lesson_id == null ? '' : String(result.lesson_id),
+      name: result.name ?? '',
+      correct: String(result.correct ?? 0),
+      incorrect: String(result.incorrect ?? 0),
+      recorded_on: String(result.recorded_on ?? today()).slice(0, 10),
+    } : {}
+
+    setDialog({ title: result ? 'Editar questões' : 'Registrar questões', fields, initial, onSubmit: (values) => {
       const payload = {
         ...values,
         course_id: Number(values.course_id),
@@ -184,9 +222,8 @@ export default function App() {
         lesson_id: values.lesson_id ? Number(values.lesson_id) : null,
         correct: Number(values.correct),
         incorrect: Number(values.incorrect),
-        total: Number(values.total),
       }
-      return update(() => save('/question-results', payload), 'Resultado registrado.')
+      return update(() => save(result ? `/question-results/${result.id}` : '/question-results', payload, result ? 'PUT' : 'POST'), result ? 'Resultado atualizado.' : 'Resultado registrado.')
     } })
   }
 
@@ -195,12 +232,13 @@ export default function App() {
   return <div className="app-shell">
     <aside className="sidebar"><a className="brand" href="#dashboard"><span className="brand-icon"><Icon name="book"/></span>estuda<span className="period">.</span></a><p className="nav-label">ESPAÇO DE ESTUDOS</p><nav>{navigation.map((item) => <button key={item.id} className={`nav-item ${page === item.id ? 'active' : ''}`} onClick={() => setPage(item.id)}><Icon name={item.icon}/>{item.label}</button>)}</nav><div className="sidebar-note"><strong>Um passo de cada vez.</strong><p>Constância hoje, resultado amanhã.</p></div></aside>
     <main className="main"><header className="topbar"><span>Workspace / <strong>{current.label}</strong></span><div className="topbar-right"><span>{new Intl.DateTimeFormat('pt-BR', { dateStyle: 'full' }).format(new Date())}</span><button className="theme-toggle" type="button" onClick={() => setTheme((value) => value === 'light' ? 'dark' : 'light')} aria-label={theme === 'light' ? 'Ativar tema escuro' : 'Ativar tema claro'} aria-pressed={theme === 'dark'} title={theme === 'light' ? 'Ativar tema escuro' : 'Ativar tema claro'}><Icon name={theme === 'light' ? 'moon' : 'sun'} size={17}/></button></div></header><div className="content">
-      <div className="page-heading"><div><small>SUA JORNADA DE APRENDIZADO</small><h1>{current.label}<span className="period">.</span></h1></div>{page === 'courses' && <button className="button primary" onClick={() => openCourse()}><Icon name="plus"/> Novo curso</button>}{page === 'schedule' && <button className="button primary" onClick={() => openSchedule()}><Icon name="plus"/> Agendar aula</button>}{page === 'performance' && <button className="button primary" onClick={openResult}><Icon name="plus"/> Registrar questões</button>}</div>
+      <div className="page-heading"><div><small>SUA JORNADA DE APRENDIZADO</small><h1>{current.label}<span className="period">.</span></h1></div>{page === 'courses' && <button className="button primary" onClick={() => openCourse()}><Icon name="plus"/> Novo curso</button>}{page === 'schedule' && <button className="button primary" onClick={() => openSchedule()}><Icon name="plus"/> Agendar aula</button>}{page === 'performance' && <button className="button primary" onClick={() => openResult()}><Icon name="plus"/> Registrar questões</button>}</div>
       {error && <div className="error-banner" role="alert">{error} <button onClick={reload}>Tentar novamente</button></div>}{loading && <p className="loading">Carregando seus dados…</p>}
-      {!loading && page === 'dashboard' && <DashboardPage courses={courses} dashboard={dashboard} schedule={schedule} results={results} date={date} setDate={setDate} onOpenSchedule={() => setPage('schedule')} onComplete={changeScheduleStatus} onEditSchedule={openSchedule} onDelete={deleteItem}/>}
+      {!loading && page === 'dashboard' && <DashboardPage courses={courses} dashboard={dashboard} schedule={schedule} results={results} date={date} setDate={setDate} onOpenSchedule={() => setPage('schedule')} onComplete={confirmScheduleStatusChange} onEditSchedule={openSchedule} onDelete={deleteItem}/>}
       {!loading && page === 'courses' && <CoursesPage courses={filteredCourses} search={search} setSearch={setSearch} onEditCourse={openCourse} onUpdateGoal={openCourseGoal} onDelete={deleteItem} onAddSubject={openSubject} onEditSubject={openSubject} onUpdateSubjectName={openSubjectName} onAddLesson={openLesson} onEditLesson={openLesson}/>}
       {!loading && page === 'schedule' && <SchedulePage schedule={schedule} filters={filters} setFilters={setFilters} courses={courseOptions} subjects={subjectOptions} onAdd={(scheduledDate) => openSchedule(null, scheduledDate)} onMove={moveSchedule} onRequestStatusChange={confirmScheduleStatusChange} onEdit={openSchedule} onDelete={deleteItem}/>}
-      {!loading && page === 'performance' && <PerformancePage results={results} dashboard={dashboard}/>}
+      {!loading && page === 'performance' && <PerformancePage results={results} dashboard={dashboard} onEditResult={openResult} onDeleteResult={deleteItem}/>}
+      {!loading && page === 'charts' && <ChartsPage courseOptions={courseOptions} subjectOptions={subjectOptions}/>}
     </div></main>
     {dialog && <Modal {...dialog} onClose={() => setDialog(null)}/>}{toast && <div className="toast" role="status">✓ {toast}</div>}
   </div>
