@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { request, setAuthToken } from '../api/client.js'
+import Icon from './Icon.jsx'
 import './AuthPage.css'
 
-export default function AuthPage({ onAuthenticated }) {
+export default function AuthPage({ onAuthenticated, theme, onToggleTheme }) {
   const [mode, setMode] = useState('login')
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
@@ -40,6 +41,7 @@ export default function AuthPage({ onAuthenticated }) {
   }
 
   return <main className="auth-screen">
+    <button className="theme-toggle auth-theme-toggle" type="button" onClick={onToggleTheme} aria-label={theme === 'light' ? 'Ativar tema escuro' : 'Ativar tema claro'} aria-pressed={theme === 'dark'} title={theme === 'light' ? 'Ativar tema escuro' : 'Ativar tema claro'}><Icon name={theme === 'light' ? 'moon' : 'sun'} size={17}/></button>
     <section className="auth-card" aria-labelledby="auth-title">
       <a className="auth-brand" href="#inicio"><span className="auth-brand-icon">e</span>estuda<span>.</span></a>
       <div className="auth-intro">

@@ -7,10 +7,6 @@ export default defineConfig(({ mode }) => {
 
   return {
     base: mode === 'production' ? '/organizador-estudo-frontend/' : '/',
-    devtools: {
-      // Remove this `apply` property to enable devtools for build as well
-      apply: 'serve',
-    },
     plugins: [react()],
     server: {
       proxy: {

@@ -262,7 +262,7 @@ export default function App() {
   }
 
   if (authChecking) return <div className="auth-loading">Verificando sua sessão…</div>
-  if (!user) return <AuthPage onAuthenticated={(authenticatedUser) => setUser(authenticatedUser)} />
+  if (!user) return <AuthPage onAuthenticated={(authenticatedUser) => setUser(authenticatedUser)} theme={theme} onToggleTheme={() => setTheme((value) => value === 'light' ? 'dark' : 'light')} />
 
   const current = navigation.find((item) => item.id === page)
   const filteredCourses = courses.filter((course) => `${course.name} ${course.description || ''}`.toLocaleLowerCase('pt-BR').includes(search.toLocaleLowerCase('pt-BR')))
