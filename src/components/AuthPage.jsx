@@ -4,8 +4,7 @@ import './AuthPage.css'
 
 export default function AuthPage({ onAuthenticated }) {
   const [mode, setMode] = useState('login')
-  const [name, setName] = useState('')
-  const [email, setEmail] = useState('')
+  const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [passwordConfirmation, setPasswordConfirmation] = useState('')
   const [error, setError] = useState('')
@@ -21,8 +20,8 @@ export default function AuthPage({ onAuthenticated }) {
       const response = await request(`/auth/${mode}`, {
         method: 'POST',
         body: JSON.stringify({
-          ...(isRegistering ? { name, password_confirmation: passwordConfirmation } : {}),
-          email,
+          ...(isRegistering ? { password_confirmation: passwordConfirmation } : {}),
+          username,
           password,
         }),
       })
@@ -53,8 +52,8 @@ export default function AuthPage({ onAuthenticated }) {
         <button type="button" role="tab" aria-selected={isRegistering} className={isRegistering ? 'active' : ''} onClick={() => changeMode('register')}>Criar conta</button>
       </div>
       <form className="auth-form" onSubmit={submit}>
-        {isRegistering && <label>Nome<input autoComplete="name" value={name} onChange={(event) => setName(event.target.value)} required maxLength={255} /></label>}
-        <label>E-mail<input type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} required /></label>
+        <label>Nome de usuário<input type="text" autoComplete="username" autoCapitalize="none" spellCheck="false" placeholder="Ex: vitor_estudos" value={username} onChange={(event) => setUsername(event.target.value)} required minLength={3} maxLength={30} pattern="[A-Za-z0-9_-]+" /></label>
+        <small className="auth-hint">Use de 3 a 30 letras, números, hífen ou underline.</small>
         <label>Senha<input type="password" autoComplete={isRegistering ? 'new-password' : 'current-password'} value={password} onChange={(event) => setPassword(event.target.value)} required minLength={isRegistering ? 8 : undefined} /></label>
         {isRegistering && <label>Confirme sua senha<input type="password" autoComplete="new-password" value={passwordConfirmation} onChange={(event) => setPasswordConfirmation(event.target.value)} required minLength={8} /></label>}
         {error && <p className="auth-error" role="alert">{error}</p>}
